@@ -18,7 +18,7 @@ import (
 // UI carry the kind without importing the upstream package.
 type ExternalKind = authchallenge.ExternalLoginKind
 
-// CodeKind is the second factor a code challenge asks for. The alias keeps the
+// CodeKind is the kind of verification code a challenge asks for. The alias keeps the
 // UI off the upstream package the same way.
 type CodeKind = authchallenge.CodeKind
 
@@ -29,6 +29,8 @@ const (
 	ExternalOAuth2 = authchallenge.ExternalLoginOAuth2
 	// CodeSMS is an SMS one-time code.
 	CodeSMS = authchallenge.CodeSMS
+	// CodePhone is a primary phone verification code.
+	CodePhone = authchallenge.CodePhone
 	// CodeTOTP is a TOTP token.
 	CodeTOTP = authchallenge.CodeTOTP
 	// CodeRadius is a RADIUS/token-server passcode.

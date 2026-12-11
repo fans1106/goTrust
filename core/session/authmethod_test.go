@@ -215,7 +215,7 @@ func TestNewLoginMethodRejectsUnsupportedPrimaryTypes(t *testing.T) {
 }
 
 func TestNewSMSLoginRequiresPhoneNumber(t *testing.T) {
-	for _, username := range []string{"", "alice", "+", "2025550100@example.com"} {
+	for _, username := range []string{"", "alice", "+", "2025550100@example.com", "86-", "-13800000000", "86-138-00000000"} {
 		_, err := newLoginMethod(config.AuthConfig{Username: username}, AuthMethod{Type: AuthTypeSMS, Domain: "sms-example"})
 		if err == nil || !strings.Contains(err.Error(), "requires a phone number") {
 			t.Errorf("SMS login with username %q returned %v, want phone number error", username, err)
@@ -224,12 +224,23 @@ func TestNewSMSLoginRequiresPhoneNumber(t *testing.T) {
 }
 
 func TestPrimarySMSLogin(t *testing.T) {
+	const phone = "13800000000"
+	t.Run("dialing code for phone verification subtype", func(t *testing.T) {
+		testPrimarySMSLogin(t, phone, "sms", "86-"+phone, CodePhone)
+	})
+	t.Run("legacy phone format", func(t *testing.T) {
+		testPrimarySMSLogin(t, phone, "", phone, CodeSMS)
+	})
+}
+
+func testPrimarySMSLogin(t *testing.T, phone, subtype, gatewayPhone string, codeKind CodeKind) {
+	t.Helper()
 	const (
-		phone  = "+12025550100"
 		domain = "sms-example"
 		code   = "012345"
 		ticket = "sms-ticket"
 	)
+	gatewayID := gatewayPhone + "@" + domain
 	method, err := newLoginMethod(config.AuthConfig{Username: " " + phone + " "}, AuthMethod{Type: AuthTypeSMS, Domain: domain})
 	if err != nil {
 		t.Fatal(err)
@@ -239,13 +250,13 @@ func TestPrimarySMSLogin(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /passport/v1/public/authConfig":
-			fmt.Fprintf(w, `{"code":0,"data":{"isLogin":0,"csrfToken":"csrf","authServerInfoList":[{"authType":%q,"loginDomain":%q}]}}`, AuthTypeSMS, domain)
+			fmt.Fprintf(w, `{"code":0,"data":{"isLogin":0,"csrfToken":"csrf","authServerInfoList":[{"authType":%q,"loginDomain":%q,"subType":%q}]}}`, AuthTypeSMS, domain, subtype)
 		case "POST /passport/v1/public/sendSms", "POST /passport/v1/auth/smsCheckCode":
 			var payload struct {
 				Phone string `json:"phone"`
 				Code  string `json:"code"`
 			}
-			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || payload.Phone != phone+"@"+domain {
+			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || payload.Phone != gatewayID {
 				t.Errorf("%s: phone = %q, decode error = %v", r.URL.Path, payload.Phone, err)
 				http.Error(w, "invalid phone", http.StatusBadRequest)
 				return
@@ -297,7 +308,7 @@ func TestPrimarySMSLogin(t *testing.T) {
 			if len(sent) != 1 {
 				t.Error("SMS prompt opened before the gateway sent the code")
 			}
-			if challenge.Kind != CodeSMS || challenge.CanSkipSecondaryAuth {
+			if challenge.Kind != codeKind || challenge.CanSkipSecondaryAuth {
 				t.Errorf("unexpected primary SMS prompt: %+v", challenge)
 			}
 			return CodeResponse{Code: code}, nil

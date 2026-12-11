@@ -11,6 +11,8 @@ const (
 	CodeSMS    CodeKind = "sms"
 	CodeTOTP   CodeKind = "totp"
 	CodeRadius CodeKind = "radius"
+	// CodePhone is a primary phone verification code sent through the gateway's chosen channel.
+	CodePhone CodeKind = "phone"
 	// CodeDevice asks for the numbers of trusted devices to unbind when the
 	// account has reached its trusted-endpoint limit.
 	CodeDevice CodeKind = "device"

@@ -802,9 +802,11 @@ func newLoginMethod(cfg config.AuthConfig, method AuthMethod) (auth.LoginMethod,
 	case "auth/cas", "auth/httpsOauth2":
 	case AuthTypeSMS:
 		phone := strings.TrimSpace(cfg.Username)
-		digits := strings.TrimPrefix(phone, "+")
-		if digits == "" || strings.ContainsFunc(digits, func(r rune) bool { return r < '0' || r > '9' }) {
-			return nil, errors.New("SMS login requires a phone number with digits and an optional leading +")
+		prefix, number, hasPrefix := strings.Cut(strings.TrimPrefix(phone, "+"), "-")
+		digits := prefix + number
+		if digits == "" || strings.ContainsFunc(digits, func(r rune) bool { return r < '0' || r > '9' }) ||
+			(hasPrefix && (prefix == "" || len(prefix) > 3 || prefix[0] == '0' || number == "")) {
+			return nil, errors.New("phone verification requires a phone number in local or dialing-code-number format")
 		}
 		options.Phone = phone
 	default:

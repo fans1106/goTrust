@@ -5,6 +5,20 @@ import (
 	"testing"
 )
 
+func TestSMSPhoneWithDialingCode(t *testing.T) {
+	for input, want := range map[string]string{
+		"13800000000":    "86-13800000000",
+		"+8613800000000": "86-13800000000",
+		"86-13800000000": "86-13800000000",
+		"+1-2025550100":  "1-2025550100",
+		"+12025550100":   "+12025550100",
+	} {
+		if got := smsPhoneWithDialingCode(input); got != want {
+			t.Errorf("gateway phone for %q = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestNewLoginMethodTruthTable(t *testing.T) {
 	passwordLogin := PasswordLogin{
 		Username:      "user",

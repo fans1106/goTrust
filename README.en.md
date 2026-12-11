@@ -140,7 +140,9 @@ and the FAQ are in [`docs/handoff.en.md`](docs/handoff.en.md)
 
 * **Phone verification code sign-in** (`auth/smsCheckCode`). On the Account page,
   load the gateway's sign-in methods and choose its verification-code method.
-  Enter the registered phone number and save. The password can be left empty.
+  Enter the registered phone number and save. Enter a mainland China number as
+  local digits, or specify the dialing code and local number separated by a hyphen.
+  The password can be left empty.
   When you connect, enter the received code in the prompt.
 * **Image captcha**: the window shows the image; click the characters in order
   and submit. Undo, Clear or Cancel; Cancel abandons this login.

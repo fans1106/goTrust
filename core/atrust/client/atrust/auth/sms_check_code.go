@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/YangtseSu/goTrust/core/atrust/client/authchallenge"
 	"github.com/YangtseSu/goTrust/core/atrust/log"
@@ -25,19 +26,43 @@ func (m SMSLogin) LoginDomain() string {
 	return m.Domain
 }
 
-func (m SMSLogin) login(s *Session, _ AuthInfo) error {
-	if err := s.loginAuthSmsCheckCode(m.Phone, m.Domain, m.GraphCodeFile); err != nil {
+func (m SMSLogin) login(s *Session, info AuthInfo) error {
+	phone := m.Phone
+	challenge := authchallenge.CodeChallenge{
+		Kind:    authchallenge.CodeSMS,
+		Message: "Please enter the SMS verification code:",
+	}
+	if info.SubType == "sms" {
+		phone = smsPhoneWithDialingCode(phone)
+		challenge = authchallenge.CodeChallenge{Kind: authchallenge.CodePhone}
+	}
+	if err := s.loginAuthSmsCheckCode(phone, m.Domain, m.GraphCodeFile, challenge); err != nil {
 		return err
 	}
-	s.username = smsUsername(m.Phone, m.Domain)
+	s.username = smsUsername(phone, m.Domain)
 	return nil
+}
+
+// smsPhoneWithDialingCode uses the portal's default dialing code for a local
+// mainland China number. Other dialing codes can be supplied with a hyphen.
+func smsPhoneWithDialingCode(phone string) string {
+	if strings.Contains(phone, "-") {
+		return strings.TrimPrefix(phone, "+")
+	}
+	if local, hasCode := strings.CutPrefix(phone, "+86"); hasCode && len(local) == 11 {
+		return "86-" + local
+	}
+	if len(phone) == 11 && phone[0] != '+' {
+		return "86-" + phone
+	}
+	return phone
 }
 
 func smsUsername(phone, domain string) string {
 	return phone + "@" + domain
 }
 
-func (s *Session) loginAuthSmsCheckCode(phone, loginDomain, graphCodeFile string) error {
+func (s *Session) loginAuthSmsCheckCode(phone, loginDomain, graphCodeFile string, challenge authchallenge.CodeChallenge) error {
 	sendSmsProcess := func(graphCheckCode string) (int, error) {
 		return s.sendSms(phone, loginDomain, graphCheckCode)
 	}
@@ -46,10 +71,6 @@ func (s *Session) loginAuthSmsCheckCode(phone, loginDomain, graphCodeFile string
 		return err
 	}
 
-	challenge := authchallenge.CodeChallenge{
-		Kind:    authchallenge.CodeSMS,
-		Message: "Please enter the SMS verification code:",
-	}
 	response, err := s.challengeHandler.HandleCodeChallenge(challenge)
 	if err != nil {
 		return fmt.Errorf("complete primary SMS challenge: %w", err)
@@ -64,7 +85,7 @@ func (s *Session) sendSms(phone, loginDomain, graphCheckCode string) (int, error
 	log.Println("Perform POST /passport/v1/public/sendSms")
 
 	data := map[string]interface{}{
-		"phone":          phone + "@" + loginDomain,
+		"phone":          smsUsername(phone, loginDomain),
 		"graphCheckCode": graphCheckCode,
 	}
 
@@ -117,7 +138,7 @@ func (s *Session) smsCheckCodeImpl(code, phone, loginDomain, graphCheckCode stri
 
 	data := map[string]interface{}{
 		"code":  code,
-		"phone": phone + "@" + loginDomain,
+		"phone": smsUsername(phone, loginDomain),
 	}
 
 	if graphCheckCode != "" {

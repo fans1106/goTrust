@@ -44,6 +44,8 @@ func CodeTitle(kind session.CodeKind) string {
 	switch kind {
 	case session.CodeSMS:
 		return locales.CodeTitleSMS()
+	case session.CodePhone:
+		return locales.CodeField()
 	case session.CodeTOTP:
 		return locales.CodeTitleTOTP()
 	case session.CodeRadius:

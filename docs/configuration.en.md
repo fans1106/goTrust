@@ -108,7 +108,7 @@ uses.
 | `name` | `默认` | Account name, also the name shown on the Accounts page and the stem of the account's login data file |
 | `auto_reconnect` | `false` | Retry a lost session on the 1/2/4/8/16 s ladder, at most five times. Off by default: a full login rotates the device token and drops the account's other clients |
 | `server.address` / `server.port` | — / `443` | Gateway address and port. The window has one Gateway field taking `host:port` |
-| `auth.username` | — | Username. For `auth/smsCheckCode`, enter the registered phone number as digits with an optional leading `+` |
+| `auth.username` | — | Username. For `auth/smsCheckCode`, enter the registered local number in mainland China, or the dialing code and local number separated by a hyphen |
 | `auth.auth_type` / `auth.domain` | automatic / `local` | Authentication method and login domain. Empty means automatic: use the only method offered, and ask when several are |
 | `auth.store_password` | `true` | Whether to write the password into the file |
 | `auth.password` | — | The saved password; empty when `store_password = false` |
