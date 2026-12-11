@@ -508,6 +508,14 @@ Design constraints:
   executable and license. It runs when its definition changes on `main` and can
   also be run manually for a selected version.
 
+### Phase 12: LAN proxy listeners
+
+- Configure a source IP or CIDR allowlist per account for the SOCKS5 and HTTP
+  proxies. Non-loopback binds require an allowlist, and the default binds are
+  on loopback.
+- Apply source checks to accepted proxy connections. Bind LAN SOCKS5 UDP
+  associations to the source of the TCP connection. Serve the PAC on loopback.
+
 ## Not doing
 
 Items that would add code nobody has asked for, or that this machine cannot
