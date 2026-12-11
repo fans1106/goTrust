@@ -791,18 +791,27 @@ func offered(methods []AuthMethod, chosen AuthMethod) bool {
 // newLoginMethod builds what the client needs to authenticate. A nil result is
 // valid: the client falls back to the stored session material.
 func newLoginMethod(cfg config.AuthConfig, method AuthMethod) (auth.LoginMethod, error) {
+	options := auth.LoginMethodOptions{
+		AuthType: method.Type,
+		Domain:   method.Domain,
+	}
 	switch method.Type {
-	case "auth/psw", "auth/cas", "auth/httpsOauth2":
+	case "auth/psw":
+		options.Username = cfg.Username
+		options.Password = cfg.Password
+	case "auth/cas", "auth/httpsOauth2":
+	case AuthTypeSMS:
+		phone := strings.TrimSpace(cfg.Username)
+		digits := strings.TrimPrefix(phone, "+")
+		if digits == "" || strings.ContainsFunc(digits, func(r rune) bool { return r < '0' || r > '9' }) {
+			return nil, errors.New("SMS login requires a phone number with digits and an optional leading +")
+		}
+		options.Phone = phone
 	default:
 		return nil, fmt.Errorf("authentication type %s is not supported as the primary method; "+
-			"goTrust logs in with a password, CAS or OAuth2", method.Type)
+			"goTrust logs in with a password, CAS, OAuth2 or an SMS verification code", method.Type)
 	}
-	return auth.NewLoginMethod(auth.LoginMethodOptions{
-		AuthType: method.Type,
-		Username: cfg.Username,
-		Password: cfg.Password,
-		Domain:   method.Domain,
-	})
+	return auth.NewLoginMethod(options)
 }
 
 func (m *Manager) set(state State) {

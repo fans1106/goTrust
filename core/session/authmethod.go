@@ -17,6 +17,9 @@ import (
 	"github.com/YangtseSu/goTrust/core/config"
 )
 
+// AuthTypeSMS is the gateway's primary phone verification method.
+const AuthTypeSMS = "auth/smsCheckCode"
+
 // AuthMethod is one authentication method the gateway offers before login.
 // aTrust matches the type and the domain as a pair, so both are part of the
 // identity of a method and not two independent settings.

@@ -607,7 +607,11 @@ func connectionSection(c *ui.Context, state *SettingsState, actions SettingsActi
 		formField(c, locales.FieldGateway(), func() {
 			ui.TextInput(c, &state.Gateways[index]).Placeholder("vpn.example.com:443")
 		})
-		formField(c, locales.FieldUsername(), func() {
+		accountField := locales.FieldUsername()
+		if profile.Auth.AuthType == session.AuthTypeSMS {
+			accountField = locales.FieldPhone()
+		}
+		formField(c, accountField, func() {
 			ui.TextInput(c, &profile.Auth.Username)
 		})
 		// The password and Save password are one row: the check box belongs to the

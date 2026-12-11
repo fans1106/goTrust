@@ -376,6 +376,16 @@ func (msgs Messages) ProblemUsername() string {
 	return Catalog.Format(msgs.locale, "problemUsername", nil)
 }
 
+// ProblemPhone says "请填写手机号"
+// in the language the app shows.
+func ProblemPhone() string { return In(i18n.Locale()).ProblemPhone() }
+
+// ProblemPhone says "请填写手机号"
+// in the language of msgs.
+func (msgs Messages) ProblemPhone() string {
+	return Catalog.Format(msgs.locale, "problemPhone", nil)
+}
+
 // ProblemGatewayScheme says "只支持 https 网关地址"
 // in the language the app shows.
 func ProblemGatewayScheme() string { return In(i18n.Locale()).ProblemGatewayScheme() }
@@ -928,6 +938,16 @@ func FieldUsername() string { return In(i18n.Locale()).FieldUsername() }
 // in the language of msgs.
 func (msgs Messages) FieldUsername() string {
 	return Catalog.Format(msgs.locale, "fieldUsername", nil)
+}
+
+// FieldPhone says "手机号"
+// in the language the app shows.
+func FieldPhone() string { return In(i18n.Locale()).FieldPhone() }
+
+// FieldPhone says "手机号"
+// in the language of msgs.
+func (msgs Messages) FieldPhone() string {
+	return Catalog.Format(msgs.locale, "fieldPhone", nil)
 }
 
 // FieldPassword says "密码"

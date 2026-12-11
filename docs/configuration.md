@@ -98,7 +98,7 @@ name = "个人"
 | `name` | `默认` | 账户名，账户页显示的名字。它只是标签：可以重复、可以改，不参与任何文件命名。身份由 `id` 承担 |
 | `auto_reconnect` | `false` | 断线后按 1/2/4/8/16 秒重试，最多 5 次。默认关闭：完整登录会更换设备令牌并踢掉该账户的其他客户端 |
 | `server.address` / `server.port` | — / `443` | 网关地址与端口。界面上是一个接受 `host:port` 的“网关”字段 |
-| `auth.username` | — | 用户名 |
+| `auth.username` | — | 用户名。使用 `auth/smsCheckCode` 时填网关绑定的手机号，只填数字，可带开头的 `+` |
 | `auth.auth_type` / `auth.domain` | 自动 / `local` | 认证方式与登录域。留空表示自动：只有一种方式时直接使用，多种时询问 |
 | `auth.store_password` | `true` | 是否把密码写入文件 |
 | `auth.password` | — | 已保存的密码；`store_password = false` 时为空 |

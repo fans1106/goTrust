@@ -5,7 +5,9 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YangtseSu/goTrust/core/atrust/client/atrust/auth"
+	"github.com/YangtseSu/goTrust/core/atrust/client/authchallenge"
 	"github.com/YangtseSu/goTrust/core/config"
 )
 
@@ -201,12 +205,109 @@ func TestAuthHostOmitsThePortAt443(t *testing.T) {
 
 // The primary login type has to be one this build can complete.
 func TestNewLoginMethodRejectsUnsupportedPrimaryTypes(t *testing.T) {
-	auth := config.AuthConfig{Username: "alice", Password: "secret"}
-	if method, err := newLoginMethod(auth, AuthMethod{Type: "auth/psw", Domain: "local"}); err != nil || method == nil {
+	credentials := config.AuthConfig{Username: "alice", Password: "secret"}
+	if method, err := newLoginMethod(credentials, AuthMethod{Type: "auth/psw", Domain: "local"}); err != nil || method == nil {
 		t.Fatalf("password login: %v, %v", method, err)
 	}
-	if _, err := newLoginMethod(auth, AuthMethod{Type: "auth/smsCheckCode", Domain: "local"}); err == nil {
-		t.Fatal("a primary SMS login was accepted without a phone number to send it to")
+	if _, err := newLoginMethod(credentials, AuthMethod{Type: "auth/dingtalk", Domain: "local"}); err == nil {
+		t.Fatal("unsupported primary authentication was accepted")
+	}
+}
+
+func TestNewSMSLoginRequiresPhoneNumber(t *testing.T) {
+	for _, username := range []string{"", "alice", "+", "2025550100@example.com"} {
+		_, err := newLoginMethod(config.AuthConfig{Username: username}, AuthMethod{Type: AuthTypeSMS, Domain: "sms-example"})
+		if err == nil || !strings.Contains(err.Error(), "requires a phone number") {
+			t.Errorf("SMS login with username %q returned %v, want phone number error", username, err)
+		}
+	}
+}
+
+func TestPrimarySMSLogin(t *testing.T) {
+	const (
+		phone  = "+12025550100"
+		domain = "sms-example"
+		code   = "012345"
+		ticket = "sms-ticket"
+	)
+	method, err := newLoginMethod(config.AuthConfig{Username: " " + phone + " "}, AuthMethod{Type: AuthTypeSMS, Domain: domain})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sent := make(chan struct{}, 1)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /passport/v1/public/authConfig":
+			fmt.Fprintf(w, `{"code":0,"data":{"isLogin":0,"csrfToken":"csrf","authServerInfoList":[{"authType":%q,"loginDomain":%q}]}}`, AuthTypeSMS, domain)
+		case "POST /passport/v1/public/sendSms", "POST /passport/v1/auth/smsCheckCode":
+			var payload struct {
+				Phone string `json:"phone"`
+				Code  string `json:"code"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || payload.Phone != phone+"@"+domain {
+				t.Errorf("%s: phone = %q, decode error = %v", r.URL.Path, payload.Phone, err)
+				http.Error(w, "invalid phone", http.StatusBadRequest)
+				return
+			}
+			if r.URL.Path == "/passport/v1/public/sendSms" {
+				select {
+				case sent <- struct{}{}:
+				default:
+					t.Error("the gateway received a duplicate SMS request")
+				}
+				fmt.Fprint(w, `{"code":0,"data":{"graphCheckCodeEnable":0}}`)
+				return
+			}
+			if payload.Code != code {
+				t.Errorf("verification code = %q, want %q", payload.Code, code)
+				http.Error(w, "invalid code", http.StatusBadRequest)
+				return
+			}
+			fmt.Fprintf(w, `{"code":0,"data":{"ticket":%q}}`, ticket)
+		case "POST /controller/v1/public/reportEnv":
+			var payload struct {
+				Ticket string `json:"ticket"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || payload.Ticket != ticket {
+				t.Errorf("reportEnv: ticket = %q, decode error = %v", payload.Ticket, err)
+				http.Error(w, "invalid ticket", http.StatusBadRequest)
+				return
+			}
+			fmt.Fprint(w, `{"code":0}`)
+		case "GET /passport/v1/auth/authCheck":
+			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "test-sid", Path: "/"})
+			fmt.Fprint(w, `{"code":0,"data":{}}`)
+		case "GET /passport/v1/user/onlineInfo":
+			fmt.Fprint(w, `{"code":0,"data":{"username":"alice","isOnline":true}}`)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	portal := auth.NewSession(strings.TrimPrefix(server.URL, "https://"), nil, testDial(server))
+	portal.SetUserAgent("goTrust test client")
+	portal.SetPlatform("Linux")
+	var prompts int
+	result, err := portal.Login(method, auth.LoginOptions{ChallengeHandler: authchallenge.HandlerFuncs{
+		Code: func(challenge CodeChallenge) (CodeResponse, error) {
+			prompts++
+			if len(sent) != 1 {
+				t.Error("SMS prompt opened before the gateway sent the code")
+			}
+			if challenge.Kind != CodeSMS || challenge.CanSkipSecondaryAuth {
+				t.Errorf("unexpected primary SMS prompt: %+v", challenge)
+			}
+			return CodeResponse{Code: code}, nil
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prompts != 1 || result.Username != "alice" || result.SID != "test-sid" {
+		t.Fatalf("SMS login: %d prompts, result %+v", prompts, result)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/YangtseSu/goTrust/core/config"
+	"github.com/YangtseSu/goTrust/core/session"
 	"github.com/YangtseSu/goTrust/locales"
 )
 
@@ -25,6 +26,8 @@ func ProfileProblem(profile config.Profile) string {
 		return locales.ProblemAddress()
 	case profile.Server.Port <= 0 || profile.Server.Port > 65535:
 		return locales.ProblemPort()
+	case profile.Auth.Username == "" && profile.Auth.AuthType == session.AuthTypeSMS:
+		return locales.ProblemPhone()
 	case profile.Auth.Username == "":
 		return locales.ProblemUsername()
 	default:

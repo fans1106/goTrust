@@ -138,6 +138,10 @@ and the FAQ are in [`docs/handoff.en.md`](docs/handoff.en.md)
 
 ## What the login asks
 
+* **Phone verification code sign-in** (`auth/smsCheckCode`). On the Account page,
+  load the gateway's sign-in methods and choose its verification-code method.
+  Enter the registered phone number and save. The password can be left empty.
+  When you connect, enter the received code in the prompt.
 * **Image captcha**: the window shows the image; click the characters in order
   and submit. Undo, Clear or Cancel; Cancel abandons this login.
 * **One-time code** (SMS, TOTP, authenticator): the panel shows the gateway's
@@ -291,8 +295,8 @@ later one is refused, so two processes never share one login's data.
   them on real hardware yet. Please open an issue if you hit a problem.
 * SMS, TOTP, RADIUS and CAS/OAuth2 second factors are covered by unit tests
   only and have not been checked against a real gateway.
-* The primary methods are password, CAS and OAuth2. A gateway that offers only
-  SMS as the primary method cannot be used with goTrust.
+* The primary methods are password, CAS, OAuth2 and phone verification code
+  (`auth/smsCheckCode`).
 * There is no TUN mode and no system proxy change. For a global proxy, point
   the program or the system proxy at the local listeners; see above for
   browsers and Clash.

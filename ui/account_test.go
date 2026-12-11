@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/YangtseSu/goTrust/core/config"
+	"github.com/YangtseSu/goTrust/core/session"
 	"github.com/YangtseSu/goTrust/locales"
 )
 
@@ -176,6 +177,23 @@ func TestAccountFormOrder(t *testing.T) {
 		if tester.HasText(gone) {
 			t.Fatalf("账户 still shows %q; texts: %v", gone, texts)
 		}
+	}
+}
+
+func TestSMSAccountFormShowsPhoneNumber(t *testing.T) {
+	cfg := config.Default()
+	profile := &cfg.Profiles[0]
+	*profile = completeProfile()
+	profile.Auth.AuthType = session.AuthTypeSMS
+	profile.Auth.Username = ""
+	cfg.ActiveProfile = profile.ID
+	state := NewSettingsState(cfg, "/tmp/logs")
+	_, tester := newShell(t, state, SettingsActions{}, PageAccount)
+	if !tester.HasText(locales.FieldPhone()) {
+		t.Fatalf("phone number field is missing: %v", tester.Texts())
+	}
+	if got := ProfileProblem(*profile); got != locales.ProblemPhone() {
+		t.Fatalf("missing phone number: %q", got)
 	}
 }
 
