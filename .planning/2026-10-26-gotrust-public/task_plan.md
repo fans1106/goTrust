@@ -499,6 +499,14 @@ Design constraints:
 - **Risk:** PAC cannot carry UDP, so QUIC and WebRTC bypass the proxy; the docs
   say so rather than pretending the browser is fully covered.
 
+### Phase 11: Phone verification sign-in and Windows desktop artifact
+
+- Accept a registered phone number when the gateway offers phone verification
+  as a primary method. Use the existing one-time-code prompt on both front ends.
+- Provide a workflow that builds a portable Windows amd64 desktop ZIP with the
+  executable and license. It runs when its definition changes on `main` and can
+  also be run manually for a selected version.
+
 ## Not doing
 
 Items that would add code nobody has asked for, or that this machine cannot
