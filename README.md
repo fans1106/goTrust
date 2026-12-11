@@ -12,7 +12,7 @@
 [![AUR CLI](https://img.shields.io/aur/version/gotrust-cli?label=AUR%20CLI&logo=archlinux&logoColor=1793d1)](https://aur.archlinux.org/packages/gotrust-cli)
 
 goTrust 是 aTrust 的桌面客户端。它常驻托盘，登录 Sangfor aTrust 网关并保持会话，
-同时在本机回环地址上提供 SOCKS5 和 HTTP 代理，供浏览器或其他程序访问内网。
+同时提供 SOCKS5 和 HTTP 代理，供浏览器或其他程序访问内网。代理默认监听本机回环地址。
 
 支持 Linux、macOS 和 Windows，界面有中文和 English 两种语言，默认跟随桌面语言，
 可在“设置 → 语言”里固定一种。功能范围有意收窄：
@@ -92,7 +92,10 @@ curl -x http://127.0.0.1:1081 http://内网地址/
 在浏览器或其他程序里，把 SOCKS5 代理设为 `127.0.0.1:1080`（勾选“代理 DNS”），或者
 把 HTTP 代理设为 `127.0.0.1:1081`。
 
-两个监听只绑定回环地址；填 `0.0.0.0:1080` 这类对外地址会被拒绝。
+需要让其他局域网设备使用代理时，在「代理」页将对应的监听地址设为运行 goTrust 的电脑的
+局域网 IP 和端口，并在「允许访问的 IP」填写客户端的来源 IP。支持单个 IPv4、IPv6 和
+CIDR 网段，用逗号或空格分隔。也可填 `0.0.0.0:1080` 监听所有 IPv4 接口，由白名单过滤。
+保存并重新连接后，其他设备把代理指向这台电脑的局域网 IP 和对应端口。PAC 服务仍绑定回环地址。
 
 ## 分流给浏览器或 Clash（可选）
 

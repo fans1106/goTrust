@@ -116,7 +116,8 @@ uses.
 | `app.autostart` | `false` | Start when logging in to the system. Changing it on the Startup page updates the system autostart entry immediately |
 | `app.start_hidden` | `true` | On startup show only the tray icon |
 | `app.auto_connect` | `false` | Log in automatically after startup. Requires a saved password |
-| `proxy.socks5_bind` / `proxy.http_bind` | `127.0.0.1:1080` / `127.0.0.1:1081` | Listen addresses; empty disables that listener. Loopback only, ports 1–65535, at least one enabled |
+| `proxy.socks5_bind` / `proxy.http_bind` | `127.0.0.1:1080` / `127.0.0.1:1081` | Listen addresses on ports 1–65535. Empty disables that listener. Keep at least one enabled. A non-loopback bind requires `proxy.allowed_ips` |
+| `proxy.allowed_ips` | empty | Source allowlist shared by both proxies. Separate IP addresses or CIDRs with commas or spaces, for example `"192.0.2.20, 203.0.113.0/24"`. Loopback sources always have access |
 | `handoff.listen` | `127.0.0.1:1082` | Loopback listener serving `/proxy.pac`; empty disables it |
 | `logging.verbose` | `false` | Emit protocol-level debug logs. The Logs page switch takes effect immediately |
 | `keepalive.enabled` / `keepalive.interval` / `keepalive.targets` | on / `90s` / none | Application-traffic probes. Targets take precedence over the automatically derived ones (granted ports 80, 443 and 22, plus name-only grants) |
@@ -130,8 +131,8 @@ uses.
 
 The PAC endpoint accepts only `GET` and `HEAD`, and regenerates the PAC for the
 current session on every request without caching. While disconnected it returns
-an all-`DIRECT` file. Both the proxy and PAC listeners can bind only to a
-loopback address, and a change takes effect on the next start.
+an all-`DIRECT` file. The PAC listener binds to loopback. Changes to the proxy
+listeners and allowlist take effect on the next connection.
 
 The window's Gateway field accepts `host:port`, `https://host:port`, a bare host (443), a pasted path or trailing slash, and a bracketed IPv6 address with or without a port. Other schemes, an empty host and ports outside 1–65535 are rejected. On save the field is split back into `server.address` and `server.port`.
 

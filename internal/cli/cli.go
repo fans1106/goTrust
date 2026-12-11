@@ -220,13 +220,15 @@ func runSession(stdout, stderr io.Writer, cfg config.Config, configPath string, 
 	}
 	defer manager.Logout()
 
-	socks5, httpBind := cfg.Active().ProxyAddresses()
+	profile := cfg.Active()
+	socks5, httpBind := profile.ProxyAddresses()
 	proxyCtx, cancelProxy := context.WithCancel(context.Background())
 	defer cancelProxy()
 
 	server, err := gotrustproxy.New(gotrustproxy.Options{
 		SOCKS5Bind: socks5,
 		HTTPBind:   httpBind,
+		AllowedIPs: profile.Proxy.AllowedIPs,
 		Dial:       manager.Dial,
 		Resolver:   manager,
 		Logf:       logf,

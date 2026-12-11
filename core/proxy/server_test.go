@@ -18,7 +18,101 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/things-go/go-socks5"
+	"github.com/things-go/go-socks5/statute"
 )
+
+func TestLANProxyRequiresAllowedSources(t *testing.T) {
+	for _, options := range []Options{
+		{SOCKS5Bind: "0.0.0.0:0", Dial: directDial},
+		{HTTPBind: "0.0.0.0:0", Dial: directDial},
+	} {
+		server, err := New(options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := server.Start(t.Context()); err == nil || !strings.Contains(err.Error(), "requires allowed source IPs") {
+			t.Errorf("Start() = %v, want a missing allowlist error", err)
+		}
+	}
+}
+
+func TestLANProxyFiltersConnectionsFromBothListeners(t *testing.T) {
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var localIPv4 string
+	for _, address := range addresses {
+		ip, _, err := net.ParseCIDR(address.String())
+		if err == nil && ip.To4() != nil && !ip.IsLoopback() && ip.IsGlobalUnicast() {
+			localIPv4 = ip.String()
+			break
+		}
+	}
+	if localIPv4 == "" {
+		t.Skip("no non-loopback IPv4 interface to test")
+	}
+	const httpProbe = "GET http://target.example.com/ HTTP/1.1\r\nHost: target.example.com\r\nX-Forwarded-For: 127.0.0.1\r\n\r\n"
+	for _, test := range []struct {
+		protocol, request, reply string
+	}{
+		{ProtocolHTTP, httpProbe, "HTTP/1.1 502"},
+		{ProtocolSOCKS5, "\x05\x01\x00", "\x05\x00"},
+	} {
+		t.Run(test.protocol, func(t *testing.T) {
+			for _, allow := range []bool{false, true} {
+				options := Options{AllowedIPs: "::1", Dial: func(context.Context, string, string) (net.Conn, error) {
+					return nil, errors.New("no target in this test")
+				}}
+				if allow {
+					options.AllowedIPs = localIPv4
+				}
+				if test.protocol == ProtocolHTTP {
+					options.HTTPBind = "0.0.0.0:0"
+				} else {
+					options.SOCKS5Bind = "0.0.0.0:0"
+				}
+				server := startProxy(t, options)
+				_, port, err := net.SplitHostPort(server.Listeners()[0].Address)
+				if err != nil {
+					t.Fatal(err)
+				}
+				conn, err := net.DialTimeout("tcp4", net.JoinHostPort(localIPv4, port), time.Second)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = conn.SetDeadline(time.Now().Add(time.Second))
+				_, _ = io.WriteString(conn, test.request)
+				reply := make([]byte, len(test.reply))
+				n, err := io.ReadFull(conn, reply)
+				_ = conn.Close()
+				if allow && (err != nil || string(reply) != test.reply) {
+					t.Errorf("allowed client got %q, %v", reply[:n], err)
+				}
+				var netErr net.Error
+				if !allow && (n != 0 || err == nil || (errors.As(err, &netErr) && netErr.Timeout())) {
+					t.Errorf("unlisted client got %q, %v, want a closed connection", reply[:n], err)
+				}
+			}
+		})
+	}
+}
+
+func TestLANUDPRelayUsesTheTCPSourceIP(t *testing.T) {
+	peer := net.ParseIP("192.0.2.20")
+	request := &socks5.Request{
+		RemoteAddr: &net.TCPAddr{IP: peer},
+		DestAddr:   &statute.AddrSpec{IP: net.IPv4zero, Port: 1234},
+	}
+	if err := lockUDPSource(t.Context(), io.Discard, request); err != nil {
+		t.Fatal(err)
+	}
+	if !request.DestAddr.IP.Equal(peer) || request.DestAddr.Port != 1234 {
+		t.Fatalf("UDP relay source = %v, want TCP peer IP and requested UDP port", request.DestAddr)
+	}
+}
 
 // echoServer is the stand-in for an intranet service: whatever a client writes
 // comes back with a fixed prefix.

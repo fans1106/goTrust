@@ -48,6 +48,10 @@ func (s *Server) Start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("listen for the PAC on %s: %w", s.bind, err)
 	}
+	if !listener.Addr().(*net.TCPAddr).IP.IsLoopback() {
+		_ = listener.Close()
+		return fmt.Errorf("PAC listener %s must be a loopback address", s.bind)
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/proxy.pac", s.servePAC)

@@ -504,21 +504,15 @@ func (s *SettingsState) Apply() (config.Config, error) {
 	profile.Keep.Interval = interval
 	profile.Keep.Targets = splitTargets(s.Targets[index])
 
-	cfg.Profiles[index].Proxy.SOCKS5Bind = strings.TrimSpace(cfg.Profiles[index].Proxy.SOCKS5Bind)
-	cfg.Profiles[index].Proxy.HTTPBind = strings.TrimSpace(cfg.Profiles[index].Proxy.HTTPBind)
-	socks5, httpBind := cfg.Profiles[index].ProxyAddresses()
+	profile.Proxy.SOCKS5Bind = strings.TrimSpace(profile.Proxy.SOCKS5Bind)
+	profile.Proxy.HTTPBind = strings.TrimSpace(profile.Proxy.HTTPBind)
+	profile.Proxy.AllowedIPs = strings.TrimSpace(profile.Proxy.AllowedIPs)
+	socks5, httpBind := profile.ProxyAddresses()
 	if socks5 == "" && httpBind == "" {
 		return cfg, errors.New(locales.ErrProxyBoth())
 	}
-	// Check the binds here as well: the same rule runs before a login, but a
-	// typo should not wait for a successful connection to show up.
-	for _, bind := range []string{socks5, httpBind} {
-		if bind == "" {
-			continue
-		}
-		if err := config.ValidateBind(bind); err != nil {
-			return cfg, errors.New(locales.ErrBind(bind, err.Error()))
-		}
+	if err := profile.Proxy.Validate(); err != nil {
+		return cfg, errors.New(locales.ErrProxySettings(err.Error()))
 	}
 
 	// Saving the page switches to the account it shows, which is what the hint
@@ -558,8 +552,9 @@ func (s *SettingsState) folded() config.Config {
 	profile.Auth.AuthType = strings.TrimSpace(profile.Auth.AuthType)
 	profile.Keep.Interval = strings.TrimSpace(profile.Keep.Interval)
 	profile.Keep.Targets = splitTargets(s.Targets[index])
-	cfg.Profiles[index].Proxy.SOCKS5Bind = strings.TrimSpace(cfg.Profiles[index].Proxy.SOCKS5Bind)
-	cfg.Profiles[index].Proxy.HTTPBind = strings.TrimSpace(cfg.Profiles[index].Proxy.HTTPBind)
+	profile.Proxy.SOCKS5Bind = strings.TrimSpace(profile.Proxy.SOCKS5Bind)
+	profile.Proxy.HTTPBind = strings.TrimSpace(profile.Proxy.HTTPBind)
+	profile.Proxy.AllowedIPs = strings.TrimSpace(profile.Proxy.AllowedIPs)
 	// active_profile is untouched: editing an account is not selecting it.
 	cfg.Version = config.CurrentVersion
 	return cfg
@@ -697,6 +692,10 @@ func proxySection(c *ui.Context, state *SettingsState) {
 		})
 		formField(c, locales.HttpListen(), func() {
 			ui.TextInput(c, &profile.Proxy.HTTPBind).Placeholder("127.0.0.1:1081")
+		})
+		formField(c, locales.ProxyAllowedIPs(), func() {
+			ui.TextInput(c, &profile.Proxy.AllowedIPs).Placeholder("192.0.2.10, 203.0.113.0/24")
+			caption(c, locales.ProxyAllowedIPsHint())
 		})
 		if strings.TrimSpace(profile.Proxy.SOCKS5Bind) == "" &&
 			strings.TrimSpace(profile.Proxy.HTTPBind) == "" {

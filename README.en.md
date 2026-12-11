@@ -13,8 +13,8 @@ English | [中文](README.md)
 
 goTrust is the desktop client for aTrust. It stays in the tray, signs in to a
 Sangfor aTrust gateway and keeps the session alive, while serving SOCKS5 and
-HTTP proxies on the loopback interface for browsers and other programs that
-need the intranet.
+HTTP proxies for browsers and other programs that need the intranet. The
+proxies listen on loopback by default.
 
 It runs on Linux, macOS and Windows. The interface has Chinese and English,
 follows the desktop language by default, and can be fixed to one in
@@ -113,8 +113,12 @@ curl -x http://127.0.0.1:1081 http://intranet-address/
 In a browser or another program set the SOCKS5 proxy to `127.0.0.1:1080` (tick
 "proxy DNS"), or the HTTP proxy to `127.0.0.1:1081`.
 
-Both listeners bind loopback only; an external address such as `0.0.0.0:1080`
-is refused.
+To serve LAN devices, set the listener to the goTrust host's LAN address and
+port on the Proxy page. Add the client addresses under Allowed source IPs.
+Enter IPv4 addresses, IPv6 addresses, or CIDRs separated by commas or spaces.
+You can also bind `0.0.0.0:1080` for all IPv4 interfaces. Save and reconnect,
+then point the other devices to the host's LAN address and proxy port. The
+PAC service stays on the loopback interface.
 
 ## Splitting traffic to a browser or Clash (optional)
 

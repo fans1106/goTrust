@@ -697,11 +697,36 @@ func TestValidateBindKeepsTheProxyOnLoopback(t *testing.T) {
 	if err := exposed.Validate(); err == nil {
 		t.Fatal("a non-loopback HTTP bind passed validation")
 	}
+	exposed.ActiveProfileRef().Proxy.AllowedIPs = "192.0.2.20, 203.0.113.0/24 2001:db8::1"
+	if err := exposed.Validate(); err != nil {
+		t.Fatalf("a non-loopback HTTP bind with allowed clients was rejected: %v", err)
+	}
+	exposed.ActiveProfileRef().Hand.SetListen("0.0.0.0:1082")
+	if err := exposed.Validate(); err == nil {
+		t.Fatal("an allowed proxy source list exposed the PAC listener")
+	}
 
 	malformed := valid.Clone()
 	malformed.ActiveProfileRef().Proxy.SOCKS5Bind = "127.0.0.1"
 	if err := malformed.Validate(); err == nil {
 		t.Fatal("a malformed SOCKS5 bind passed validation")
+	}
+}
+
+func TestParseProxyAllowedIPs(t *testing.T) {
+	allowed, err := ParseProxyAllowedIPs("192.0.2.20, 203.0.113.4/24\n2001:db8::1, ::ffff:192.0.2.0/120")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var formats []string
+	for _, prefix := range allowed {
+		formats = append(formats, prefix.String())
+	}
+	if got := strings.Join(formats, ", "); got != "192.0.2.20/32, 203.0.113.0/24, 2001:db8::1/128, 192.0.2.0/24" {
+		t.Fatalf("allowed sources = %s", got)
+	}
+	if _, err := ParseProxyAllowedIPs("192.0.2.20 client.example.com"); err == nil {
+		t.Fatal("a hostname was accepted as an allowed source IP")
 	}
 }
 

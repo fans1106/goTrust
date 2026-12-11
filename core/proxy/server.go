@@ -16,12 +16,15 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/things-go/go-socks5"
+
+	"github.com/YangtseSu/goTrust/core/config"
 )
 
 // DialFunc opens a connection through the tunnel. The network is "tcp" or
@@ -41,6 +44,8 @@ type NameResolver interface {
 type Options struct {
 	SOCKS5Bind string
 	HTTPBind   string
+	// AllowedIPs lists the source IP addresses or CIDRs besides loopback.
+	AllowedIPs string
 	// Dial is required.
 	Dial DialFunc
 	// Resolver resolves hostnames inside the tunnel. Nil falls back to the
@@ -55,6 +60,7 @@ type Options struct {
 type Server struct {
 	options Options
 	logf    func(format string, args ...any)
+	allowed []netip.Prefix
 	// transport serves plain-HTTP proxy requests. One per server, because a
 	// per-request Transport never reuses a connection and leaks its idle pool.
 	transport *http.Transport
@@ -86,6 +92,10 @@ func New(options Options) (*Server, error) {
 	if options.SOCKS5Bind == "" && options.HTTPBind == "" {
 		return nil, ErrNoListener
 	}
+	allowed, err := config.ParseProxyAllowedIPs(options.AllowedIPs)
+	if err != nil {
+		return nil, err
+	}
 	logf := options.Logf
 	if logf == nil {
 		logf = func(string, ...any) {}
@@ -93,6 +103,7 @@ func New(options Options) (*Server, error) {
 	return &Server{
 		options: options,
 		logf:    logf,
+		allowed: allowed,
 		transport: &http.Transport{
 			DialContext:           options.Dial,
 			MaxIdleConns:          16,
@@ -312,7 +323,7 @@ func (l *trackedListener) Accept() (net.Conn, error) {
 }
 
 func (s *Server) startSOCKS5(ctx context.Context, bind string) error {
-	listener, err := net.Listen("tcp", bind)
+	listener, err := s.listen(bind)
 	if err != nil {
 		return fmt.Errorf("listen for SOCKS5 on %s: %w", bind, err)
 	}
@@ -320,6 +331,9 @@ func (s *Server) startSOCKS5(ctx context.Context, bind string) error {
 	options := []socks5.Option{
 		socks5.WithAuthMethods([]socks5.Authenticator{socks5.NoAuthAuthenticator{}}),
 		socks5.WithDial(s.options.Dial),
+	}
+	if !listener.Addr().(*net.TCPAddr).IP.IsLoopback() {
+		options = append(options, socks5.WithAssociateMiddleware(lockUDPSource))
 	}
 	if s.options.Resolver != nil {
 		options = append(options, socks5.WithResolver(s.options.Resolver))
@@ -346,7 +360,7 @@ func (s *Server) startSOCKS5(ctx context.Context, bind string) error {
 }
 
 func (s *Server) startHTTP(ctx context.Context, bind string) error {
-	listener, err := net.Listen("tcp", bind)
+	listener, err := s.listen(bind)
 	if err != nil {
 		return fmt.Errorf("listen for HTTP proxy on %s: %w", bind, err)
 	}
@@ -373,6 +387,68 @@ func (s *Server) startHTTP(ctx context.Context, bind string) error {
 		<-ctx.Done()
 		_ = listener.Close()
 	}()
+	return nil
+}
+
+func (s *Server) listen(bind string) (net.Listener, error) {
+	network := "tcp"
+	host, _, _ := net.SplitHostPort(bind)
+	switch host {
+	case "0.0.0.0":
+		network = "tcp4"
+	case "::":
+		network = "tcp6"
+	}
+	listener, err := net.Listen(network, bind)
+	if err != nil {
+		return nil, err
+	}
+	if !listener.Addr().(*net.TCPAddr).IP.IsLoopback() && len(s.allowed) == 0 {
+		_ = listener.Close()
+		return nil, errors.New("a non-loopback proxy listener requires allowed source IPs")
+	}
+	return &allowedListener{Listener: listener, allowed: s.allowed}, nil
+}
+
+type allowedListener struct {
+	net.Listener
+	allowed []netip.Prefix
+}
+
+func (l *allowedListener) Accept() (net.Conn, error) {
+	for {
+		conn, err := l.Listener.Accept()
+		if err != nil {
+			return nil, err
+		}
+		if peer, ok := conn.RemoteAddr().(*net.TCPAddr); ok && l.permits(peer.AddrPort().Addr()) {
+			return conn, nil
+		}
+		_ = conn.Close()
+	}
+}
+
+func (l *allowedListener) permits(addr netip.Addr) bool {
+	addr = addr.Unmap().WithZone("")
+	if addr.IsLoopback() {
+		return true
+	}
+	for _, prefix := range l.allowed {
+		if prefix.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+// The SOCKS library filters relay datagrams against DestAddr. Pin its IP to
+// the accepted TCP peer so the relay cannot admit an unlisted UDP sender.
+func lockUDPSource(_ context.Context, _ io.Writer, request *socks5.Request) error {
+	peer, ok := request.RemoteAddr.(*net.TCPAddr)
+	if !ok {
+		return errors.New("SOCKS5 UDP association has no TCP peer address")
+	}
+	request.DestAddr.IP = peer.IP
 	return nil
 }
 

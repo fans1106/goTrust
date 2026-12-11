@@ -20,12 +20,14 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 )
@@ -404,13 +406,12 @@ func newProfileID() string {
 	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(buffer[:])
 }
 
-// ProxyConfig is the pair of local listeners. An empty bind disables that
-// listener, so a user who only wants SOCKS5 can turn HTTP off. The binds are
-// global on purpose: switching accounts must not move the ports other
-// applications already point at.
+// ProxyConfig holds the listeners and source allowlist for one account.
+// An empty bind disables its listener.
 type ProxyConfig struct {
 	SOCKS5Bind string `toml:"socks5_bind"`
 	HTTPBind   string `toml:"http_bind"`
+	AllowedIPs string `toml:"allowed_ips,omitempty"`
 }
 
 // HandoffConfig holds the loopback endpoint that serves the PAC. A missing
@@ -1254,7 +1255,24 @@ func (c Config) Validate() error {
 		return errors.New("the file has no account")
 	}
 	active := c.Active()
-	socks5, http := active.ProxyAddresses()
+	if err := active.Proxy.Validate(); err != nil {
+		return err
+	}
+	if listen := active.Hand.Address(); listen != "" {
+		if err := ValidateBind(listen); err != nil {
+			return fmt.Errorf("handoff bind: %w", err)
+		}
+	}
+	return nil
+}
+
+// Validate checks the proxy listeners and the source addresses allowed to use them.
+func (p ProxyConfig) Validate() error {
+	allowed, err := ParseProxyAllowedIPs(p.AllowedIPs)
+	if err != nil {
+		return err
+	}
+	socks5, http := strings.TrimSpace(p.SOCKS5Bind), strings.TrimSpace(p.HTTPBind)
 	if socks5 == "" && http == "" {
 		return errors.New("both proxy listeners are disabled")
 	}
@@ -1265,23 +1283,40 @@ func (c Config) Validate() error {
 		if listener.bind == "" {
 			continue
 		}
-		if err := ValidateBind(listener.bind); err != nil {
+		if err := validateBind(listener.bind, len(allowed) > 0); err != nil {
 			return fmt.Errorf("%s proxy bind: %w", listener.name, err)
-		}
-	}
-	if listen := active.Hand.Address(); listen != "" {
-		if err := ValidateBind(listen); err != nil {
-			return fmt.Errorf("handoff bind: %w", err)
 		}
 	}
 	return nil
 }
 
-// ValidateBind checks one proxy listener address. Both listeners stay on the
-// loopback interface: a wider bind would let the machine's network use the
-// tunnel, and a host name would be resolved by the system resolver the app
-// deliberately avoids.
+// ParseProxyAllowedIPs accepts comma- or whitespace-separated IP addresses and CIDRs.
+func ParseProxyAllowedIPs(value string) ([]netip.Prefix, error) {
+	var allowed []netip.Prefix
+	for _, entry := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
+		if addr, err := netip.ParseAddr(entry); err == nil && addr.Zone() == "" {
+			addr = addr.Unmap()
+			allowed = append(allowed, netip.PrefixFrom(addr, addr.BitLen()))
+			continue
+		}
+		prefix, err := netip.ParsePrefix(entry)
+		if err != nil {
+			return nil, fmt.Errorf("allowed source %q is not an IP address or CIDR", entry)
+		}
+		if prefix.Addr().Is4In6() && prefix.Bits() >= 96 {
+			prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
+		}
+		allowed = append(allowed, prefix.Masked())
+	}
+	return allowed, nil
+}
+
+// ValidateBind checks a listener that must be reachable only by local clients.
 func ValidateBind(bind string) error {
+	return validateBind(bind, false)
+}
+
+func validateBind(bind string, allowNonLoopback bool) error {
 	host, port, err := net.SplitHostPort(bind)
 	if err != nil {
 		return fmt.Errorf("%q is not host:port", bind)
@@ -1296,12 +1331,12 @@ func ValidateBind(bind string) error {
 	if strings.EqualFold(host, "localhost") {
 		return nil
 	}
-	ip := net.ParseIP(host)
-	if ip == nil {
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
 		return fmt.Errorf("host %q is not an IP address", host)
 	}
-	if !ip.IsLoopback() {
-		return fmt.Errorf("host %q is not a loopback address", host)
+	if !allowNonLoopback && !ip.Unmap().IsLoopback() {
+		return fmt.Errorf("host %q is outside loopback and requires allowed source IPs", host)
 	}
 	return nil
 }

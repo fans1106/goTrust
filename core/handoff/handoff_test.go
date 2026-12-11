@@ -120,6 +120,25 @@ func TestFromStateOffline(t *testing.T) {
 	}
 }
 
+func TestLocalHandoffUsesLoopbackForWildcardListeners(t *testing.T) {
+	cfg := testConfig()
+	profile := cfg.ActiveProfileRef()
+	profile.Proxy.SOCKS5Bind = "0.0.0.0:1080"
+	profile.Proxy.HTTPBind = "[::]:1081"
+	snapshot := FromState(cfg, session.State{Phase: session.PhaseOnline})
+	if snapshot.SOCKS5 != "127.0.0.1:1080" || snapshot.HTTP != "[::1]:1081" {
+		t.Fatalf("local proxy addresses = %q / %q", snapshot.SOCKS5, snapshot.HTTP)
+	}
+}
+
+func TestPACListenerRejectsNonLoopbackBind(t *testing.T) {
+	server := New("0.0.0.0:0", func() Snapshot { return Snapshot{} }, nil)
+	if err := server.Start(t.Context()); err == nil {
+		_ = server.Close()
+		t.Fatal("PAC listener accepted a non-loopback bind")
+	}
+}
+
 func TestPACOnline(t *testing.T) {
 	cfg := testConfig()
 	snapshot := FromState(cfg, session.State{Phase: session.PhaseOnline, Resources: testResources()})

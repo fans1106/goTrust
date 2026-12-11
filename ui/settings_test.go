@@ -126,6 +126,20 @@ func TestSettingsApplyTrimsAndChecksProxyBinds(t *testing.T) {
 
 // The floor is the shortest cadence a probe may have; a value at the floor is
 // accepted, so the error is about the rate and not a fixed list of values.
+func TestSettingsApplyPersistsAllowedProxySources(t *testing.T) {
+	state := NewSettingsState(config.Default(), "/tmp/logs")
+	profile := edited(&state.Draft)
+	profile.Proxy.HTTPBind = "0.0.0.0:1081"
+	profile.Proxy.AllowedIPs = " 192.0.2.20, 203.0.113.0/24 "
+	cfg, err := state.Apply()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Active().Proxy.AllowedIPs; got != "192.0.2.20, 203.0.113.0/24" {
+		t.Fatalf("allowed sources = %q", got)
+	}
+}
+
 func TestSettingsApplyAcceptsTheMinimumKeepAliveInterval(t *testing.T) {
 	state := NewSettingsState(config.Default(), "/tmp/logs")
 	state.Draft.Profiles[0].Keep.Interval = "10s"

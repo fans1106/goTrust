@@ -83,10 +83,27 @@ func build(cfg config.Config, profile, gateway, tunnelIP string, online bool, re
 		Gateway:   gateway,
 		TunnelIP:  tunnelIP,
 		Online:    online,
-		SOCKS5:    strings.TrimSpace(socks5),
-		HTTP:      strings.TrimSpace(httpBind),
+		SOCKS5:    localProxyAddress(socks5),
+		HTTP:      localProxyAddress(httpBind),
 		Prefixes:  grantedPrefixes(resources.IPs),
 		Domains:   grantedDomains(resources),
+	}
+}
+
+// Generated settings run on the goTrust host, so a wildcard listener is
+// reached through its loopback address.
+func localProxyAddress(bind string) string {
+	host, port, err := net.SplitHostPort(bind)
+	if err != nil {
+		return bind
+	}
+	switch host {
+	case "0.0.0.0":
+		return net.JoinHostPort("127.0.0.1", port)
+	case "::":
+		return net.JoinHostPort("::1", port)
+	default:
+		return bind
 	}
 }
 

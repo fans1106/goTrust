@@ -1237,7 +1237,8 @@ func (a *app) releaseProxy() {
 }
 
 func (a *app) startProxy(ctx context.Context, cancel context.CancelFunc) error {
-	socks5, httpBind := a.currentConfig().Active().ProxyAddresses()
+	profile := a.currentConfig().Active()
+	socks5, httpBind := profile.ProxyAddresses()
 
 	// The resolver resolves names inside the tunnel: a SOCKS5 client sends the
 	// hostname, and the system resolver knows nothing about intranet names. The
@@ -1250,6 +1251,7 @@ func (a *app) startProxy(ctx context.Context, cancel context.CancelFunc) error {
 	server, err := gotrustproxy.New(gotrustproxy.Options{
 		SOCKS5Bind: socks5,
 		HTTPBind:   httpBind,
+		AllowedIPs: profile.Proxy.AllowedIPs,
 		Dial:       a.manager.Dial,
 		Resolver:   a.manager,
 		Logf:       a.logf,

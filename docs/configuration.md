@@ -106,7 +106,8 @@ name = "个人"
 | `app.autostart` | `false` | 登录系统时启动。在“启动”页修改后立即写入系统自启动项 |
 | `app.start_hidden` | `true` | 启动时只显示托盘，不弹出窗口 |
 | `app.auto_connect` | `false` | 启动后自动登录。需要已保存的密码 |
-| `proxy.socks5_bind` / `proxy.http_bind` | `127.0.0.1:1080` / `127.0.0.1:1081` | 监听地址；留空则关闭该监听。只能绑定回环地址，端口 1–65535，至少保留一个 |
+| `proxy.socks5_bind` / `proxy.http_bind` | `127.0.0.1:1080` / `127.0.0.1:1081` | 监听地址。端口为 1–65535，留空关闭该监听，至少保留一个。监听非回环地址时必须填写 `proxy.allowed_ips` |
+| `proxy.allowed_ips` | 空 | 两种代理共用的来源白名单。填写 IP 或 CIDR，用逗号或空格分隔，例如 `"192.0.2.20, 203.0.113.0/24"`。回环来源始终允许 |
 | `handoff.listen` | `127.0.0.1:1082` | 提供 `/proxy.pac` 的回环监听；留空则关闭 |
 | `logging.verbose` | `false` | 输出协议级调试日志。日志页的开关立即生效 |
 | `keepalive.enabled` / `keepalive.interval` / `keepalive.targets` | 开 / `90s` / 无 | 应用流量保活。手工目标优先于自动推导（授权端口 80、443、22，以及只有域名的授权） |
@@ -120,7 +121,7 @@ name = "个人"
 | `identity.user_agent` | 推导 | 直接覆盖整个 User-Agent |
 | `identity.process_name` / `process_path` / `process_version` | 客户端自身 | 该账户上报的隧道进程块 |
 
-PAC 端点只接受 `GET` 与 `HEAD`，每次请求即时生成当前会话的 PAC，不缓存；未连接时返回全 `DIRECT` 文件。代理与 PAC 监听都只能绑定回环地址，修改在下次启动生效。
+PAC 端点只接受 `GET` 与 `HEAD`，实时生成当前会话的 PAC。未连接时返回全 `DIRECT` 文件。PAC 监听限于回环地址。代理监听和白名单设置在下次连接时生效。
 
 ## 兼容性
 

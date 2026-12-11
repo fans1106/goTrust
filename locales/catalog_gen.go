@@ -1892,14 +1892,14 @@ func (msgs Messages) ErrProxyBoth() string {
 	return Catalog.Format(msgs.locale, "errProxyBoth", nil)
 }
 
-// ErrBind says "监听地址 {bind} 无效：{error}"
+// ErrProxySettings says "代理设置无效：{error}"
 // in the language the app shows.
-func ErrBind(bind string, error string) string { return In(i18n.Locale()).ErrBind(bind, error) }
+func ErrProxySettings(error string) string { return In(i18n.Locale()).ErrProxySettings(error) }
 
-// ErrBind says "监听地址 {bind} 无效：{error}"
+// ErrProxySettings says "代理设置无效：{error}"
 // in the language of msgs.
-func (msgs Messages) ErrBind(bind string, error string) string {
-	return Catalog.Format(msgs.locale, "errBind", map[string]any{"bind": bind, "error": error})
+func (msgs Messages) ErrProxySettings(error string) string {
+	return Catalog.Format(msgs.locale, "errProxySettings", map[string]any{"error": error})
 }
 
 // AuthMethod says "认证方式"
@@ -2020,6 +2020,26 @@ func ProxyHint() string { return In(i18n.Locale()).ProxyHint() }
 // in the language of msgs.
 func (msgs Messages) ProxyHint() string {
 	return Catalog.Format(msgs.locale, "proxyHint", nil)
+}
+
+// ProxyAllowedIPs says "允许访问的 IP"
+// in the language the app shows.
+func ProxyAllowedIPs() string { return In(i18n.Locale()).ProxyAllowedIPs() }
+
+// ProxyAllowedIPs says "允许访问的 IP"
+// in the language of msgs.
+func (msgs Messages) ProxyAllowedIPs() string {
+	return Catalog.Format(msgs.locale, "proxyAllowedIPs", nil)
+}
+
+// ProxyAllowedIPsHint says "监听局域网时必填。用逗号或空格分隔 IP 地址和 CIDR 网段。"
+// in the language the app shows.
+func ProxyAllowedIPsHint() string { return In(i18n.Locale()).ProxyAllowedIPsHint() }
+
+// ProxyAllowedIPsHint says "监听局域网时必填。用逗号或空格分隔 IP 地址和 CIDR 网段。"
+// in the language of msgs.
+func (msgs Messages) ProxyAllowedIPsHint() string {
+	return Catalog.Format(msgs.locale, "proxyAllowedIPsHint", nil)
 }
 
 // KeepAliveEnable says "启用保活"
